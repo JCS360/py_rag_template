@@ -7,32 +7,55 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage # Mounts the qdrant_data volume to /qdrant/storage in the container
 
+  init-qdrant:
+    image: python:3.10-slim
+    container_name: init-qdrant
+    depends_on:
+      - qdrant
+    volumes:
+      - ./tools:/tools
+    working_dir: /tools
+    command: >
+      sh -c "pip install qdrant-client fastembed &&
+             sleep 60 &&
+             python create_embeddings.py"
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+
+  init-db:
+    image: python:3.10-slim
+    container_name: init-db
+    volumes:
+      - ./tools:/tools
+      - ./:/app
+    working_dir: /app
+    command: python3 /tools/create_db.py
+
   winy:
-    build:
-      context: ./app # Specifies the build context as the ./app directory
-      dockerfile: Dockerfile # Uses the Dockerfile in the build context
+    image: sensation360/winy:latest
+    pull_policy: always
+    volumes:
+      - ./wine_database.db:/app/wine_database.db
     environment:
       - QDRANT_CLIENT=http://qdrant:6333
       - OLLAMA=http://ollama:11434
+      - OLLAMA_MODEL=orca-mini
+
     container_name: winy # Sets the container name to winy
     ports:
       - "8501:8501" # Maps port 8501 on the host to port 8501 in the container
     depends_on:
       - qdrant # Ensures the qdrant service is started before winy
       - ollama # Ensures the ollama service is started before winy
+      - init-qdrant # Ensures Qdrant is initialized before winy
+      - init-db # Ensures database is initialized before winy
 
   ollama:
     image: ollama/ollama # Specifies the Ollama image to use
     container_name: ollama # Sets the container name to ollama
     ports:
       - "11434:11434" # Maps port 11434 on the host to port 11434 in the container
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia # Specifies the driver to use for GPU
-              count: 1 # Reserves 1 GPU
-              capabilities: [gpu] # Specifies that the device capability is GPU
+
 
 volumes:
   qdrant_data: # Defines the qdrant_data volume

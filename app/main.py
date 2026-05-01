@@ -7,6 +7,10 @@ st.set_page_config(page_title="Winy", page_icon="🍷", layout="centered")
 
 QDRANT_CLIENT_URL = os.environ["QDRANT_CLIENT"] 
 OLLAMA_URL = os.environ["OLLAMA"]
+# Look for ollama model references and change to:
+#ollama_model = "orca-mini" #"mistral"  or "llama2", "neural-chat", etc.
+ollama_model = os.environ.get("OLLAMA_MODEL", "orca-mini")
+
 
 
 client_qdrant = QdrantClient(QDRANT_CLIENT_URL)
@@ -55,7 +59,7 @@ def show():
         st.chat_message(msg["role"]).write(msg["content"])
 
     PROMPT_TEMPLATE_1 = '''
-    FROM mistral
+    FROM ollama_model
     SYSTEM You are a sommelier with extensive knowledge of wines from around the world.
     Your goal is to provide the best possible information about wine taste paired with the food.
     Just in a single sentence, no other informations
@@ -63,7 +67,7 @@ def show():
     '''
 
     PROMPT_TEMPLATE_2 = '''
-    FROM mistral
+    FROM ollama_model
     SYSTEM You are a sommelier with extensive knowledge of wines from around the world.
     Your goal is to use the provided bullet point list of wines to suggest how to pair them with the food. 
     Add additional, educative informantion about the wines. Just five sentences at max.
@@ -72,7 +76,7 @@ def show():
 
     def get_recommendation(query):
         prompt = PROMPT_TEMPLATE_1.format(query=query)
-        response = client_ollama.generate(model="mistral", prompt=prompt)
+        response = client_ollama.generate(model=ollama_model, prompt=prompt)
         return response["response"]
     
     def get_wines(query,llm_response):
@@ -83,7 +87,7 @@ def show():
         )
         prompt = PROMPT_TEMPLATE_2.format(food=query,
                                           search_result=search_result)
-        response = client_ollama.generate(model="mistral", prompt=prompt)
+        response = client_ollama.generate(model=ollama_model, prompt=prompt)
         return response["response"]
 
     if prompt := st.chat_input():
